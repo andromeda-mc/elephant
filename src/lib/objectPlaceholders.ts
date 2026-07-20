@@ -1,12 +1,8 @@
 import * as v from "valibot";
 
-export const Placeholders = {
-	String: { placeholder: v.string() },
-	Number: { placeholder: v.number() },
-	Schema: function <Schema extends v.BaseSchema<any, any, any>>(schema: Schema) {
-		return { placeholder: schema };
-	}
-};
+export const placeholder = <Schema extends v.BaseSchema<any, any, any>>(schema: Schema) => ({
+	placeholder: schema
+});
 
 type ExtractPlaceholdersFromArray<T extends readonly unknown[]> = T extends readonly [
 	infer First,
