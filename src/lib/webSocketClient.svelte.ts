@@ -42,23 +42,15 @@ export class WebSocketClient<StartingState, Jobs extends Record<string, Job>> {
 		this.state = Object.assign({}, this.settings.startingState);
 	}
 
-	connect(url: string | URL) {
-		if (this.socket) {
-			throw Error("A connection is already open");
+	private setupEvents() {
+		if (!this.socket) {
+			throw Error("No connection is open");
 		}
 
-		this.socket = new WebSocket(url);
+		this.socket.onopen = this.settings.onSocketOpened;
+		this.socket.onerror = this.settings.onSocketErrored;
 
-		this.socket.addEventListener("close", (event) => {
-			this.socket = undefined;
-			this.state = Object.assign({}, this.settings.startingState);
-			this.settings.onSocketClosed(event);
-		});
-
-		this.socket.addEventListener("open", this.settings.onSocketOpened);
-		this.socket.addEventListener("error", this.settings.onSocketErrored);
-
-		this.socket.addEventListener("message", (event) => {
+		this.socket.onmessage = (event) => {
 			const msg = JSON.parse(event.data);
 
 			if (!msg.data) {
@@ -67,6 +59,32 @@ export class WebSocketClient<StartingState, Jobs extends Record<string, Job>> {
 			}
 
 			return this.handleWsMessage(msg);
+		};
+	}
+
+	connect(url: string | URL) {
+		if (this.socket) {
+			throw Error("A connection is already open");
+		}
+
+		return new Promise<void>((resolve, reject) => {
+			this.socket = new WebSocket(url);
+
+			this.socket.onopen = () => {
+				this.setupEvents();
+				resolve();
+			};
+
+			this.socket.onerror = (ev) => {
+				this.disconnect();
+				reject(ev);
+			};
+
+			this.socket.onclose = (event) => {
+				this.socket = undefined;
+				this.state = Object.assign({}, this.settings.startingState);
+				this.settings.onSocketClosed(event);
+			};
 		});
 	}
 
