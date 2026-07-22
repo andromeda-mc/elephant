@@ -13,14 +13,13 @@ interface Job<
 	returnSchema: Schema;
 }
 
-interface Handler<Schema extends v.BaseSchema<any, any, any> = v.BaseSchema<any, any, any>> {
-	schema: Schema;
-	handler: (data: v.InferOutput<Schema>) => void;
+interface Handler {
+	schema: v.BaseSchema<any, any, any>;
+	handler: (data: unknown) => void;
 }
 
 interface Settings<StartingState, Jobs extends Record<string, Job>> {
 	jobs: Jobs;
-	handlers: Record<string, Handler>;
 	startingState: StartingState;
 
 	onSocketOpened: () => void;
@@ -31,8 +30,9 @@ interface Settings<StartingState, Jobs extends Record<string, Job>> {
 type MessageListener = (response: Message) => void;
 
 export class WebSocketClient<StartingState, Jobs extends Record<string, Job>> {
-	private socket: WebSocket | undefined;
+	socket: WebSocket | undefined;
 	private messageListener = new Set<MessageListener>();
+	private handlers: Record<string, Handler> = {};
 
 	settings;
 	state = $state() as StartingState;
@@ -99,7 +99,7 @@ export class WebSocketClient<StartingState, Jobs extends Record<string, Job>> {
 			listener(msg);
 		}
 
-		const handler = this.settings.handlers[command];
+		const handler = this.handlers[command];
 		if (!handler) return;
 
 		const result = v.safeParse(handler.schema, msg);
@@ -149,6 +149,14 @@ export class WebSocketClient<StartingState, Jobs extends Record<string, Job>> {
 
 			this.socket.send(msg);
 		});
+	}
+
+	addHandler<Schema extends v.BaseSchema<any, any, any>>(
+		command: string,
+		schema: Schema,
+		handler: (data: v.InferOutput<Schema>) => void
+	) {
+		this.handlers[command] = { schema, handler };
 	}
 }
 
